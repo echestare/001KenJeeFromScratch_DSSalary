@@ -1,6 +1,47 @@
 [![LinkedIn][linkedin-shield]][linkedin-url]
-########################################
-########################################????
+
+## 📌 Retrospective Analysis (Project Post-Mortem) 
+
+This repository started as a hands-on exercise inspired by Ken Jee's Data Science Salary project. Looking back with a critical eye, it is worth clarifying what the executed code actually covers, what lessons came out of it, and what technical decisions I would change today. 
+
+### Actual Repository Scope 
+* **Implemented scope:** The codebase covers web scraping, data cleaning (`master` branch), and an exploratory data analysis on **742 job postings** from 2020 (`exploratory_data_analysis` branch). 
+* **Out of scope:** The predictive modeling sections (Random Forest / Linear / Ridge) and the Flask API deployment described below come from the original reference template and were never implemented or merged into `master`. 
+
+--- 
+
+### What I Learned and Applied 
+Even though the project remained unfinished relative to its initial roadmap, working through real, unstructured data was valuable in several ways: 
+* **Business logic during data cleaning:** I identified and included hourly wages (annualizing them and keeping an `hourly` flag for optional filtering), adjusted company age relative to the scraping year, and wrote rules to infer seniority from job descriptions. 
+* **Text parsing and tool extraction:** I used targeted filters to avoid obvious false positives (such as distinguishing `' r '` or `' sas '` from common substrings) and contrasted keyword counts (`count_keywords`) against total description length (`desc_len`) to check whether longer postings simply drove higher skill counts. 
+* **Data analysis and visualization in Python:** I practiced tabular manipulation (`pandas`, pivot tables), reading averages alongside sample counts and percentiles (`.describe()`), and building visualizations with `matplotlib`, `seaborn`, and `plotly`. 
+
+--- 
+
+### Weaknesses and Mistakes Identified in Retrospect 
+1. **False positives in Python detection:** Searching for lowercase `'py'` to catch variants like `PySpark` flagged ordinary English words (*"company"*, *"happy"*, *"supply"*), contaminating both `python_yn` and the total keyword count. 
+2. **Global `'-1'` imputation and lost seniority data:** Replacing all missing values with `'-1'` upfront mixed data types and required manual filtering in every downstream step instead of preserving native `NaN` values. In addition, the experience parser left nearly 40% of postings (`294/742`) without a seniority label (`'na'`). 
+3. **Regression bias on grouped averages:** In the EDA, row-level data showed only a weak correlation between keyword count and salary (`r ≈ 0.24`). Grouping by keyword count (or by `Rating`) and fitting regression lines over **group averages** hid the real spread and gave the same visual weight to small extremes (1–2 postings) as to core groups with dozens of offers, artificially inflating the trend. 
+4. **Conclusions drawn from small samples without control variables:** Sectors, revenue brackets, and states with very few offers were highlighted as top-paying, and variables were evaluated in isolation without controlling first for location, job role, and seniority. 
+5. **Repository hygiene and consistency:** Branches were left unmerged, local environment files were committed, and the README was never updated to reflect the actual state of the code. 
+
+--- 
+
+### How I Would Approach It Today 
+If I were to tackle this problem from scratch, I would change four things from the start: 
+1. **Define a specific question before writing code:** Rather than replicating an end-to-end prediction tutorial, I would frame a clear explanatory question: *how much of the salary variance is driven by market structure (location, role, seniority) versus specific technical skills?* 
+2. **Auditable cleaning:** Preserve real `NaN` values, use word-boundary regular expressions (`bpythonb`), manually audit a random sample of rows to validate text rules, drop near-zero-frequency keywords, and group tools into meaningful business buckets (Analytics base, Core programming, Cloud/Data Engineering, ML). 
+3. **EDA with control variables:** Enforce a minimum sample threshold per category (e.g., `n >= 15`) before drawing takeaways, use boxplots or violin plots instead of regressions over group means, and compare tools **within the same role and market** to avoid aggregation pitfalls (such as Simpson's paradox). 
+4. **Explainability and NLP over black-box prediction:** With ~740 salary estimates, it is far more insightful to fit an interpretable model (regularized regression or tree models with feature importance / SHAP values) to isolate each factor's net effect, and apply NLP techniques (such as TF-IDF or clustering on job descriptions) to uncover real market sub-profiles.
+
+---
+---
+---
+
+
+
+
+
 
 
 # <p align="center"> Data Professions salaries - Analysing  and Data Science </p>
