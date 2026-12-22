@@ -1,39 +1,45 @@
-[![LinkedIn][linkedin-shield]][linkedin-url]
 
 ## 📌 Retrospective Analysis (Project Post-Mortem) 
 
-This repository started as a hands-on exercise inspired by Ken Jee's Data Science Salary project. Looking back with a critical eye, it is worth clarifying what the executed code actually covers, what lessons came out of it, and what technical decisions I would change today. 
+This repository started as a hands-on exercise inspired by Ken Jee's Data Science Salary project. Looking back with a critical eye, it is worth clarifying what was actually built, what the modeling step revealed about the exploratory analysis, and what technical decisions I would change today. 
 
 ### Actual Repository Scope 
-* **Implemented scope:** The codebase covers web scraping, data cleaning (`master` branch), and an exploratory data analysis on **742 job postings** from 2020 (`exploratory_data_analysis` branch). 
-* **Out of scope:** The predictive modeling sections (Random Forest / Linear / Ridge) and the Flask API deployment described below come from the original reference template and were never implemented or merged into `master`. 
+* **Implemented scope:** The project covers web scraping and data cleaning (`master` branch), exploratory data analysis on **742 job postings** from 2020 (`exploratory_data_analysis` branch), and a predictive modeling script (`data_modelling.py`) that trains and evaluates OLS, Linear Regression, Lasso, and Random Forest (`GridSearchCV`), tests an ensemble average, and exports `model_file.p` via `pickle`. 
+* **Missing / Out of scope:** The Flask API endpoint code itself is not included in the repository (only the serialized `.p` model preparation), and the cross-year 2020 vs. 2021 comparison described below was never completed in the executed notebooks. 
 
 --- 
 
 ### What I Learned and Applied 
-Even though the project remained unfinished relative to its initial roadmap, working through real, unstructured data was valuable in several ways: 
-* **Business logic during data cleaning:** I identified and included hourly wages (annualizing them and keeping an `hourly` flag for optional filtering), adjusted company age relative to the scraping year, and wrote rules to infer seniority from job descriptions. 
-* **Text parsing and tool extraction:** I used targeted filters to avoid obvious false positives (such as distinguishing `' r '` or `' sas '` from common substrings) and contrasted keyword counts (`count_keywords`) against total description length (`desc_len`) to check whether longer postings simply drove higher skill counts. 
-* **Data analysis and visualization in Python:** I practiced tabular manipulation (`pandas`, pivot tables), reading averages alongside sample counts and percentiles (`.describe()`), and building visualizations with `matplotlib`, `seaborn`, and `plotly`. 
+Working through real, unstructured job postings and taking the pipeline through modeling was valuable in several ways: 
+* **Business logic and data auditing:** I identified and annualized hourly wages (keeping an `hourly` flag for optional filtering), caught an error in the reference project where `avg_salary` had not been recalculated for hourly postings, adjusted company age relative to the scraping year, and wrote rules to infer seniority from job descriptions. 
+* **Text parsing and EDA:** I used targeted filters to avoid obvious false positives (such as distinguishing `' r '` or `' sas '` from common substrings), contrasted `count_keywords` against `desc_len`, and read averages alongside sample counts and percentiles (`.describe()`). 
+* **Structured ML workflow:** I held out a 20% test split before tuning `Lasso` (`alpha = 0.08`) and `RandomForestRegressor` via `GridSearchCV`, tested a simple ensemble on `X_test`, and serialized the winning estimator with `pickle`. 
+* **Reality check through multivariate modeling:** Running `statsmodels` OLS showed that `Rating`, `desc_len`, and `count_keywords` were **not statistically significant** once controlling simultaneously for role, state, and seniority—directly challenging the surface-level trends suggested by the EDA. 
 
 --- 
 
 ### Weaknesses and Mistakes Identified in Retrospect 
-1. **False positives in Python detection:** Searching for lowercase `'py'` to catch variants like `PySpark` flagged ordinary English words (*"company"*, *"happy"*, *"supply"*), contaminating both `python_yn` and the total keyword count. 
-2. **Global `'-1'` imputation and lost seniority data:** Replacing all missing values with `'-1'` upfront mixed data types and required manual filtering in every downstream step instead of preserving native `NaN` values. In addition, the experience parser left nearly 40% of postings (`294/742`) without a seniority label (`'na'`). 
-3. **Regression bias on grouped averages:** In the EDA, row-level data showed only a weak correlation between keyword count and salary (`r ≈ 0.24`). Grouping by keyword count (or by `Rating`) and fitting regression lines over **group averages** hid the real spread and gave the same visual weight to small extremes (1–2 postings) as to core groups with dozens of offers, artificially inflating the trend. 
-4. **Conclusions drawn from small samples without control variables:** Sectors, revenue brackets, and states with very few offers were highlighted as top-paying, and variables were evaluated in isolation without controlling first for location, job role, and seniority. 
-5. **Repository hygiene and consistency:** Branches were left unmerged, local environment files were committed, and the README was never updated to reflect the actual state of the code. 
+1. **False positives in Python detection:** Searching for lowercase `'py'` to catch variants like `PySpark` flagged ordinary English words (*"company"*, *"happy"*, *"supply"*), contaminating `python_yn`, `count_keywords`, and downstream model features. 
+2. **Global `'-1'` imputation and lost seniority data:** Replacing missing values with `'-1'` upfront mixed data types instead of preserving native `NaN` values, and the experience parser left nearly 40% of postings (`294/742`) without a seniority label (`'na'`). 
+3. **Regression bias on grouped averages in EDA:** Row-level data showed only a weak correlation between keyword count and salary (`r ≈ 0.24`). Grouping by keyword count (or `Rating`) and fitting regression lines over **group averages** hid the real spread and gave the same visual weight to tiny extremes as to core groups—an illusion that the OLS model later disproved. 
+4. **Conclusions from small samples without control variables:** Sectors, revenue brackets, and states with very few offers were highlighted as top-paying, and variables were evaluated in isolation without controlling first for location, role, and seniority. 
+5. **Modeling pitfalls in `data_modelling.py`:** 
+* **Dummy variable trap:** Calling `pd.get_dummies(df_model)` without `drop_first=True` introduced perfect multicollinearity across all categorical features, destabilizing OLS coefficients and p-values. 
+* **Data leakage and inconsistent evaluation:** `sm.OLS` was fit on the full dataset `(X, y)` rather than `X_train`, cross-validation used inconsistent fold counts across models (`cv=300` vs. `cv=3` vs. `cv=5`), and `RandomForestRegressor` lacked a fixed `random_state` for reproducibility. 
+6. **Repository hygiene:** Branches were left unmerged, `data_modelling.py` was never pushed, local environment files were committed, and the README was not updated to match the actual codebase. 
 
 --- 
 
 ### How I Would Approach It Today 
 If I were to tackle this problem from scratch, I would change four things from the start: 
-1. **Define a specific question before writing code:** Rather than replicating an end-to-end prediction tutorial, I would frame a clear explanatory question: *how much of the salary variance is driven by market structure (location, role, seniority) versus specific technical skills?* 
+1. **Define a specific question before writing code:** Frame a clear explanatory question first: *how much of the salary variance is driven by market structure (location, role, seniority) versus specific technical skills?* 
 2. **Auditable cleaning:** Preserve real `NaN` values, use word-boundary regular expressions (`bpythonb`), manually audit a random sample of rows to validate text rules, drop near-zero-frequency keywords, and group tools into meaningful business buckets (Analytics base, Core programming, Cloud/Data Engineering, ML). 
 3. **EDA with control variables:** Enforce a minimum sample threshold per category (e.g., `n >= 15`) before drawing takeaways, use boxplots or violin plots instead of regressions over group means, and compare tools **within the same role and market** to avoid aggregation pitfalls (such as Simpson's paradox). 
-4. **Explainability and NLP over black-box prediction:** With ~740 salary estimates, it is far more insightful to fit an interpretable model (regularized regression or tree models with feature importance / SHAP values) to isolate each factor's net effect, and apply NLP techniques (such as TF-IDF or clustering on job descriptions) to uncover real market sub-profiles.
+4. **Clean, interpretable modeling and NLP:** Use `drop_first=True` (or `OneHotEncoder` inside a scikit-learn `Pipeline`), fit OLS and hyperparameter tuning strictly on `X_train` with consistent CV folds and a fixed `random_state`, use SHAP or permutation importance to isolate net feature effects, and apply NLP (TF-IDF or clustering on job descriptions) to uncover real market sub-profiles.
 
+---
+---
+---
 ---
 ---
 ---
